@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>香港公共租住房屋資料</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: system-ui, -apple-system, sans-serif; background: #f0f2f5; }
+    
+    .page { min-height: 100vh; background: linear-gradient(135deg, #1a365d 0%, #2c5282 100%); padding: 16px; }
+    .container { max-width: 1000px; margin: 0 auto; }
+    
+    .header { text-align: center; color: white; margin-bottom: 20px; }
+    .header h1 { font-size: 24px; font-weight: 700; }
+    .header p { font-size: 14px; opacity: 0.85; margin-top: 4px; }
+    
+    .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 16px; }
+    .stat { background: rgba(255,255,255,0.95); border-radius: 10px; padding: 12px; text-align: center; }
+    .stat-val { font-size: 22px; font-weight: 700; color: #2c5282; }
+    .stat-label { font-size: 11px; color: #666; margin-top: 2px; }
+    
+    .card { background: rgba(255,255,255,0.98); border-radius: 12px; overflow: hidden; box-shadow: 0 2px 12px rgba(0,0,0,0.1); }
+    
+    .district-section { padding: 16px; border-bottom: 1px solid #eee; }
+    .district-section h3 { font-size: 15px; margin-bottom: 12px; color: #333; }
+    .region-group { margin-bottom: 12px; }
+    .region-name { font-size: 12px; color: #888; margin-bottom: 6px; display: flex; justify-content: space-between; }
+    .district-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 6px; }
+    .district-btn { padding: 10px 8px; border-radius: 8px; cursor: pointer; background: #f5f7fa; color: #333; display: flex; justify-content: space-between; align-items: center; border: none; font-size: 13px; transition: all 0.15s; }
+    .district-btn:hover { background: #e8ecf0; }
+    .district-btn.active { background: #2c5282; color: white; }
+    .district-btn .count { font-size: 11px; opacity: 0.7; }
+    
+    .filter-section { padding: 12px 16px; background: #fafbfc; border-bottom: 1px solid #eee; }
+    .filter-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .filter-row input { flex: 1; min-width: 150px; padding: 8px 12px; border: 1px solid #ddd; border-radius: 6px; font-size: 13px; }
+    .filter-row input[type="number"] { flex: 0; width: 80px; }
+    .filter-row select { padding: 8px 10px; border: 1px solid #ddd; border-radius: 6px; font-size: 13px; background: white; }
+    
+    .result-info { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 10px; align-items: center; font-size: 13px; color: #555; }
+    .result-info strong { color: #2c5282; }
+    .result-info .green { color: #276749; }
+    .result-info .orange { color: #c05621; }
+    
+    .data-section { min-height: 250px; }
+    .loading { padding: 60px; text-align: center; color: #888; }
+    .placeholder { padding: 50px; text-align: center; color: #888; }
+    .placeholder-icon { font-size: 28px; margin-bottom: 8px; }
+    
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    thead { position: sticky; top: 0; background: #f8f9fa; z-index: 1; }
+    th { padding: 10px 8px; text-align: left; font-weight: 600; color: #444; border-bottom: 2px solid #e2e8f0; }
+    td { padding: 8px; border-bottom: 1px solid #f0f0f0; }
+    tr:hover { background: #f8fafc; }
+    .mono { font-family: ui-monospace, monospace; }
+    .badge { display: inline-block; padding: 2px 6px; border-radius: 8px; font-size: 10px; }
+    .badge-y { background: #c6f6d5; color: #276749; }
+    .badge-n { background: #fed7d7; color: #c53030; }
+    
+    .pagination { display: flex; justify-content: center; align-items: center; gap: 8px; padding: 12px; border-top: 1px solid #eee; flex-wrap: wrap; }
+    .page-btn { padding: 6px 12px; border: 1px solid #ddd; border-radius: 4px; background: white; cursor: pointer; font-size: 12px; }
+    .page-btn:hover:not(:disabled) { background: #f0f0f0; }
+    .page-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+    .page-btn.active { background: #2c5282; color: white; border-color: #2c5282; }
+    .page-info { font-size: 12px; color: #666; padding: 0 8px; }
+    
+    .footer { text-align: center; padding: 16px; color: rgba(255,255,255,0.75); font-size: 11px; }
+    
+    @media (max-width: 600px) {
+      .stats { grid-template-columns: repeat(2, 1fr); }
+      .district-grid { grid-template-columns: repeat(2, 1fr); }
+      .filter-row input { min-width: 100%; }
+      th, td { padding: 6px 4px; font-size: 11px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <div class="container">
+      <div class="header">
+        <h1>香港公共租住房屋資料</h1>
+        <p>房屋委員會公屋單位查詢系統</p>
+      </div>
+
+      <div class="stats">
+        <div class="stat"><div class="stat-val" id="statTotal">-</div><div class="stat-label">總單位</div></div>
+        <div class="stat"><div class="stat-val" id="statDistrict">-</div><div class="stat-label" id="statDistrictLabel">選擇區域</div></div>
+        <div class="stat"><div class="stat-val" id="statAvg">-</div><div class="stat-label">平均 m²</div></div>
+        <div class="stat"><div class="stat-val" id="statLoaded">0</div><div class="stat-label">已載入</div></div>
+      </div>
+
+      <div class="card">
+        <div class="district-section">
+          <h3>選擇區域</h3>
+          <div id="districtList">載入中...</div>
+        </div>
+
+        <div class="filter-section" id="filterSection" style="display:none">
+          <div class="filter-row">
+            <input type="text" id="inputSearch" placeholder="搜尋屋邨/大廈名稱">
+            <input type="number" id="inputMin" placeholder="最小m²">
+            <input type="number" id="inputMax" placeholder="最大m²">
+            <select id="inputElevator">
+              <option value="">升降機</option>
+              <option value="Y">有</option>
+              <option value="N">無</option>
+            </select>
+          </div>
+          <div class="result-info" id="resultInfo"></div>
+        </div>
+
+        <div class="data-section" id="dataSection">
+          <div class="placeholder"><div class="placeholder-icon">👆</div><div>請選擇區域開始查詢</div></div>
+        </div>
+      </div>
+
+      <div class="footer">數據來源：香港房屋委員會 · 每季更新</div>
+    </div>
+  </div>
+
+  <script>
+    const DISTRICTS = [
+      { code: 'a', name: '中西區', region: '香港島' },
+      { code: 'c', name: '東區', region: '香港島' },
+      { code: 'd', name: '南區', region: '香港島' },
+      { code: 'e', name: '深水埗區', region: '九龍' },
+      { code: 'f', name: '九龍城區', region: '九龍' },
+      { code: 'g', name: '黃大仙區', region: '九龍' },
+      { code: 'h', name: '觀塘區', region: '九龍' },
+      { code: 'j', name: '荃灣區', region: '新界' },
+      { code: 'k', name: '屯門區', region: '新界' },
+      { code: 'l', name: '元朗區', region: '新界' },
+      { code: 'm', name: '北區', region: '新界' },
+      { code: 'n', name: '大埔區', region: '新界' },
+      { code: 'p', name: '西貢區', region: '新界' },
+      { code: 'q', name: '離島區', region: '新界' },
+      { code: 'r', name: '葵青區', region: '新界' }
+    ];
+
+    const fmt = n => n?.toLocaleString('zh-HK') || '0';
+    const $ = id => document.getElementById(id);
+    
+    // 狀態
+    const counts = {};
+    let selected = null;
+    let allData = [];
+    let filtered = [];
+    let page = 1;
+    const pageSize = 50;
+
+    // 分組
+    const groups = DISTRICTS.reduce((a, d) => { if (!a[d.region]) a[d.region] = []; a[d.region].push(d); return a; }, {});
+
+    // 載入區域統計
+    async function loadCounts() {
+      renderDistricts();
+      for (const d of DISTRICTS) {
+        fetch(`https://data.housingauthority.gov.hk/dataset/emms/ha_prhs_${d.code}_en.json`)
+          .then(r => r.json())
+          .then(data => { counts[d.code] = data.records?.length || 0; })
+          .catch(() => { counts[d.code] = 0; })
+          .finally(() => { renderDistricts(); updateStats(); });
+      }
+    }
+
+    // 更新統計
+    function updateStats() {
+      const total = Object.values(counts).reduce((a, b) => a + b, 0);
+      $('statTotal').textContent = fmt(total);
+      $('statLoaded').textContent = Object.keys(counts).length;
+    }
+
+    // 渲染區域
+    function renderDistricts() {
+      let html = '';
+      for (const [region, districts] of Object.entries(groups)) {
+        const total = districts.reduce((a, d) => a + (counts[d.code] || 0), 0);
+        html += `<div class="region-group">
+          <div class="region-name"><span>${region}</span><span>${fmt(total)} 單位</span></div>
+          <div class="district-grid">
+            ${districts.map(d => `
+              <button class="district-btn ${selected === d.code ? 'active' : ''}" onclick="selectDistrict('${d.code}')">
+                <span>${d.name}</span>
+                <span class="count">${counts[d.code] !== undefined ? fmt(counts[d.code]) : '...'}</span>
+              </button>
+            `).join('')}
+          </div>
+        </div>`;
+      }
+      $('districtList').innerHTML = html;
+    }
+
+    // 選擇區域
+    async function selectDistrict(code) {
+      if (selected === code) {
+        selected = null;
+        allData = [];
+        filtered = [];
+        $('filterSection').style.display = 'none';
+        $('dataSection').innerHTML = '<div class="placeholder"><div class="placeholder-icon">👆</div><div>請選擇區域開始查詢</div></div>';
+        $('statDistrict').textContent = '-';
+        $('statDistrictLabel').textContent = '選擇區域';
+        $('statAvg').textContent = '-';
+        clearFilters();
+        renderDistricts();
+        return;
+      }
+
+      selected = code;
+      page = 1;
+      renderDistricts();
+      $('filterSection').style.display = 'block';
+      $('dataSection').innerHTML = '<div class="loading">載入中...</div>';
+
+      try {
+        const res = await fetch(`https://data.housingauthority.gov.hk/dataset/emms/ha_prhs_${code}_en.json`);
+        allData = (await res.json()).records || [];
+        doFilter();
+      } catch {
+        $('dataSection').innerHTML = '<div class="loading">載入失敗，請重試</div>';
+      }
+    }
+
+    // 清除篩選
+    function clearFilters() {
+      $('inputSearch').value = '';
+      $('inputMin').value = '';
+      $('inputMax').value = '';
+      $('inputElevator').value = '';
+    }
+
+    // 執行篩選
+    function doFilter() {
+      const search = $('inputSearch').value.toLowerCase();
+      const minA = parseFloat($('inputMin').value) || 0;
+      const maxA = parseFloat($('inputMax').value) || Infinity;
+      const elevator = $('inputElevator').value;
+
+      filtered = allData.filter(r => {
+        if (search && !r.estate_chinese_name?.includes(search) && !r.estate_english_name?.toLowerCase().includes(search) && !r.chinese_name_of_block?.includes(search)) return false;
+        if (r.internal_floor_area < minA || r.internal_floor_area > maxA) return false;
+        if (elevator && r.avail_of_elevator_services !== elevator) return false;
+        return true;
+      });
+
+      page = 1;
+      renderResult();
+    }
+
+    // 渲染結果
+    function renderResult() {
+      // 統計
+      const withElevator = filtered.filter(r => r.avail_of_elevator_services === 'Y').length;
+      const avg = filtered.length ? (filtered.reduce((a, r) => a + r.internal_floor_area, 0) / filtered.length).toFixed(1) : '-';
+
+      $('statDistrict').textContent = fmt(allData.length);
+      $('statDistrictLabel').textContent = '該區單位';
+      $('statAvg').textContent = avg;
+
+      $('resultInfo').innerHTML = `
+        <span>篩選: <strong>${fmt(filtered.length)}</strong> 筆</span>
+        <span>有升降機: <strong class="green">${fmt(withElevator)}</strong></span>
+        <span>平均: <strong class="orange">${avg}</strong> m²</span>
+      `;
+
+      if (filtered.length === 0) {
+        $('dataSection').innerHTML = '<div class="placeholder">沒有符合條件的記錄</div>';
+        return;
+      }
+
+      const totalPages = Math.ceil(filtered.length / pageSize);
+      const start = (page - 1) * pageSize;
+      const records = filtered.slice(start, start + pageSize);
+
+      let html = `<table>
+        <thead><tr>
+          <th>屋邨</th><th>大廈</th><th style="text-align:center">單位</th>
+          <th style="text-align:center">樓層</th><th style="text-align:right">m²</th><th style="text-align:center">升降機</th>
+        </tr></thead>
+        <tbody>
+          ${records.map(r => `<tr>
+            <td>${r.estate_chinese_name || ''}</td>
+            <td>${r.chinese_name_of_block || ''}</td>
+            <td style="text-align:center">${r.flat_number}</td>
+            <td style="text-align:center">${r.floor_number}</td>
+            <td style="text-align:right" class="mono">${r.internal_floor_area?.toFixed(2)}</td>
+            <td style="text-align:center"><span class="badge ${r.avail_of_elevator_services === 'Y' ? 'badge-y' : 'badge-n'}">${r.avail_of_elevator_services === 'Y' ? '有' : '無'}</span></td>
+          </tr>`).join('')}
+        </tbody>
+      </table>`;
+
+      // 分頁
+      html += '<div class="pagination">';
+      
+      // 上一頁
+      html += `<button class="page-btn" onclick="goPage(${page - 1})" ${page <= 1 ? 'disabled' : ''}>上一頁</button>`;
+      
+      // 頁碼
+      const range = getPageRange(page, totalPages);
+      for (const p of range) {
+        if (p === '...') {
+          html += '<span class="page-info">...</span>';
+        } else {
+          html += `<button class="page-btn ${p === page ? 'active' : ''}" onclick="goPage(${p})">${p}</button>`;
+        }
+      }
+      
+      // 下一頁
+      html += `<button class="page-btn" onclick="goPage(${page + 1})" ${page >= totalPages ? 'disabled' : ''}>下一頁</button>`;
+      
+      html += `<span class="page-info">第 ${page}/${totalPages} 頁 · 共 ${fmt(filtered.length)} 筆</span>`;
+      html += '</div>';
+
+      $('dataSection').innerHTML = html;
+    }
+
+    // 計算頁碼範圍
+    function getPageRange(current, total) {
+      if (total <= 7) return Array.from({length: total}, (_, i) => i + 1);
+      
+      const range = [];
+      if (current <= 4) {
+        range.push(1, 2, 3, 4, 5, '...', total);
+      } else if (current >= total - 3) {
+        range.push(1, '...', total - 4, total - 3, total - 2, total - 1, total);
+      } else {
+        range.push(1, '...', current - 1, current, current + 1, '...', total);
+      }
+      return range;
+    }
+
+    // 跳頁
+    function goPage(p) {
+      const totalPages = Math.ceil(filtered.length / pageSize);
+      if (p < 1 || p > totalPages) return;
+      page = p;
+      renderResult();
+      $('dataSection').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    // 綁定事件
+    ['inputSearch', 'inputMin', 'inputMax', 'inputElevator'].forEach(id => {
+      $(id).addEventListener('input', doFilter);
+    });
+
+    // 初始化
+    loadCounts();
+  </script>
+</body>
+</html>
